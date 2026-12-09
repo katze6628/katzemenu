@@ -11,6 +11,24 @@ Credits are kept in the in-game Credits page and below. Fork and additions: katz
   no more hang / CE-108255-1 when closing the game from the PS menu after loading story progress. The loader only
   writes the byte when the original instruction is there; the log says `close game fix: on`.
 
+### Test status
+| Build | Status |
+| --- | --- |
+| `1d3cad7` (`katzemenu.elf`) | **Tested on a PS5 (01.002.001) and works:** menu, load message, spawn list without Trailers/Trains, vehicle spawn and delete, and the Close Game error fix (the game closes from the PS menu after loading a story save). |
+
+LILFORKgen (frame generation) stays a separate payload; it is not built into `katzemenu.elf`.
+
+### Ideas / roadmap
+Easy first, bigger later. Nothing below is built yet.
+1. **Settings saved on the PS5** (`/data/katze/settings.txt`): toggles such as the Lens & screen options and No clothing come back after a game restart.
+2. **Favourites** (vehicles, outfits, places) in the same file, with a Favourites page.
+3. **Version in the menu and in the log**, so a log always says which build ran.
+4. **GitHub Actions build**: every push builds `katzemenu.elf` as a download.
+5. **Outfit names and IDs**: read the game's item catalogue (pointer at 0xE0F0030, found through GET_SHOP_OFFER_DATA) and show or copy outfits, including police outfits.
+6. **Tracker remover** for stolen vehicles (needs a memory comparison on a tracked car first).
+7. **Pay'n'Spray and personal vehicle for every car** (needs the game's rules for which vehicles are accepted).
+8. **Permanent body shape** for Jason/Lucia after reloading a save (body shape presets are known, the save side is not).
+
 ### Not included in this repository
 - `raw/` (the original closed LeonidaLoader/LeonidaMenu binaries and their disassembly) and every built `.elf`.
   `tools/gen_tables.py`, `tools/compare_consts.py` and `MENU_ELF=../raw/...` need your own copy of the original
