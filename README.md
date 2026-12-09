@@ -28,7 +28,8 @@ Credits are kept in the in-game Credits page and below. Fork and additions: katz
 | Build | Status |
 | --- | --- |
 | `1d3cad7` (`katzemenu.elf`) | **Tested on a PS5 (01.002.001) and works:** menu, load message, spawn list without Trailers/Trains, vehicle spawn and delete, and the Close Game error fix (the game closes from the PS menu after loading a story save). |
-| Later commits (settings, favourites, version, dumps) | **Not tested on a PS5 yet.** |
+| `60bcb5d` | **Dumps failed** with "cannot create the file": the menu runs inside the sandboxed game process, where `/data` is probably not writable. Fixed in `4b24ec2` by trying more folders. |
+| `4b24ec2` and later (settings, favourites, version, dumps) | **Not tested on a PS5 yet.** |
 
 LILFORKgen (frame generation) stays a separate payload; it is not built into `katzemenu.elf`.
 
