@@ -7,6 +7,9 @@ Credits are kept in the in-game Credits page and below. Fork and additions: katz
 - Black/white look, "Katze Menu" branding; the load message reads "Forked by katze6628".
 - Vehicle spawn with larger request/result buffers (spawning works), delete/replace of the spawned vehicle, step-by-step spawn test.
 - Spawn list without the Trailers and Trains classes (`KATZE_SPAWN_CLASSES` in `LeonidaMenu/src/tables.h`).
+- **Close Game error fix** (by [EizoVoid](https://github.com/Eizovoid/gta-vi-ps5-patches), 01.002.001 only), applied by the loader:
+  no more hang / CE-108255-1 when closing the game from the PS menu after loading story progress. The loader only
+  writes the byte when the original instruction is there; the log says `close game fix: on`.
 
 ### Not included in this repository
 - `raw/` (the original closed LeonidaLoader/LeonidaMenu binaries and their disassembly) and every built `.elf`.

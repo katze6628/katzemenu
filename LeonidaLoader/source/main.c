@@ -79,6 +79,10 @@ struct cmd_proc_alloc_hinted_packet {
 #define GAME_PLAYER_PED_ID 0x707c1d0ul      /* native handler PLAYER_PED_ID (0x6471F11FF69D8A77) */
 #define GAME_NATIVE_LOCK 0x401050ul         /* called at the start of every native handler */
 #define GAME_HUD_LIST 0xeb6f4d0ul           /* pointer to {.., +0x1c u32 count, +0x20 entries[]} */
+/* Katze: Close Game error fix (EizoVoid, 01.002.001 only). `mov dword [rbx+0x20], 0x20` -> imm 1, so the game no
+   longer hangs on the PS menu's Close Game after loading story progress (CE-108255-1). Same byte as the patch XML. */
+#define GAME_CLOSE_FIX_INSN 0x69743afull    /* c7 43 20 20 00 00 00 */
+#define GAME_CLOSE_FIX_BYTE 0x69743b2ull    /* the immediate's low byte: 0x20 -> 0x01 */
 
 /* Control page: the menu finds everything it needs here (see LeonidaMenu/src/types.h ControlBlock). */
 #define CTRL_ADDR 0x9200000000ul
@@ -490,6 +494,24 @@ int main(void)
 		}
 	}
 #endif
+	/* Katze: Close Game error fix. Only written when the original instruction is there (or it is already fixed). */
+	{
+		static const uint8_t want[7] = {0xc7, 0x43, 0x20, 0x20, 0x00, 0x00, 0x00};
+		uint8_t have[7];
+		dbg_read(PID, GAME_CLOSE_FIX_INSN, have, sizeof(have));
+		if (memcmp(have, want, sizeof(want)) == 0) {
+			const uint8_t one = 0x01;
+			dbg_write(PID, GAME_CLOSE_FIX_BYTE, &one, 1);
+			dbg_read(PID, GAME_CLOSE_FIX_INSN, have, sizeof(have));
+			LOG(have[3] == 0x01 ? "close game fix: on" : "close game fix: write failed");
+		} else if (have[0] == 0xc7 && have[1] == 0x43 && have[2] == 0x20 && have[3] == 0x01) {
+			LOG("close game fix: already on (patch tool)");
+		} else {
+			snprintf(msg, sizeof(msg), "close game fix: skipped, unexpected bytes %02x %02x %02x %02x", have[0], have[1],
+				 have[2], have[3]);
+			LOG(msg);
+		}
+	}
 	LOG("menu installed: L3 + Square");
 	return 0;
 }
