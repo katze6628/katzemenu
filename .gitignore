@@ -1,0 +1,8 @@
+build/
+__pycache__/
+.DS_Store
+# Niet in de repo: originele binaries en gebouwde payloads
+raw/
+*.elf
+*.o
+*.d
