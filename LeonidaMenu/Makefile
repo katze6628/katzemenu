@@ -6,7 +6,9 @@ LD := /opt/homebrew/opt/lld@22/bin/ld.lld
 # across modules. Entry points reached only by the loader (by symbol offset) are kept alive with -u; the loader-
 # written globals are listed too so LTO cannot constant-fold their zero initialisers. teleport_tick/gfx_tick are
 # out of line in the original (single callers: script_hook 0x467, acq_hook 0xc5f5); -u keeps them that way.
-CFLAGS := -Isrc -target x86_64-pc-freebsd12-elf -ffreestanding -fno-builtin -nostdlib -fPIC -O2 -std=gnu17 -mavx2 -mfma -mbmi -mbmi2 -momit-leaf-frame-pointer -flto -Wall -Wextra
+# Katze: version shown in the menu (Katze page) and in settings.txt: git commit, or "dev" outside a checkout.
+KATZE_VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
+CFLAGS := -DKATZE_VERSION='"$(KATZE_VERSION)"' -Isrc -target x86_64-pc-freebsd12-elf -ffreestanding -fno-builtin -nostdlib -fPIC -O2 -std=gnu17 -mavx2 -mfma -mbmi -mbmi2 -momit-leaf-frame-pointer -flto -Wall -Wextra
 KEEP := nlog_hook g_nlog script_hook pad_hook acq_hook teleport_tick gfx_tick g_orig g_args g_fnGettimeofday g_fnUtcToLocal g_acq_orig
 # Globals the code only writes (debug event ring, hook log, …): the original is a non-LTO TU where external-linkage
 # globals cannot be dropped, so their stores stay. Under LTO they would be internalised and the stores deleted.

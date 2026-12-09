@@ -10,24 +10,40 @@ Credits are kept in the in-game Credits page and below. Fork and additions: katz
 - **Close Game error fix** (by [EizoVoid](https://github.com/Eizovoid/gta-vi-ps5-patches), 01.002.001 only), applied by the loader:
   no more hang / CE-108255-1 when closing the game from the PS menu after loading story progress. The loader only
   writes the byte when the original instruction is there; the log says `close game fix: on`.
+- **Katze page** (Main menu → Katze) and **Favourites** (Main menu → Favourites), with files in `/data/katze` on the PS5:
+  - **Settings are saved**: Lens & screen toggles, ESP, vehicle and player god mode, tyres, never wanted, infinite stamina,
+    spawn options, clock sync and fonts. They load when the menu starts and are saved when you close the menu
+    (switch off *Save automatically on close* to save only with *Save settings now*). File: `settings.txt`.
+    No clothing is not saved (it is an action, not a toggle).
+  - **Favourites**: press **Square** on a car in Spawn, or on a place or secret in Teleport, to add or remove it
+    (a ` *` marks favourites). Cross on a favourite spawns the car or teleports. Up to 64. File: `favourites.txt`.
+  - **Version** on the Katze page and in `/data/leonida_loader.log` (`Katze Menu <commit>: ...`).
+  - **Research dumps**: *Dump item catalogue* writes `catalog.bin` (the shop/item catalogue, for outfit names and IDs);
+    *Dump current vehicle* writes `vehicle_N.bin` (the vehicle object you sit in, for the tracker and Pay'n'Spray research).
+  - The loader resolves the libkernel file functions (sceKernelOpen/Read/Write/Close/Mkdir) for the menu; the log says
+    `katze io: ok`. Without them the menu works as before and saves nothing.
+- **GitHub Actions** builds `katzemenu.elf` on every push (Actions tab → latest run → artifact). A build there is not a PS5 test.
 
 ### Test status
 | Build | Status |
 | --- | --- |
 | `1d3cad7` (`katzemenu.elf`) | **Tested on a PS5 (01.002.001) and works:** menu, load message, spawn list without Trailers/Trains, vehicle spawn and delete, and the Close Game error fix (the game closes from the PS menu after loading a story save). |
+| Later commits (settings, favourites, version, dumps) | **Not tested on a PS5 yet.** |
 
 LILFORKgen (frame generation) stays a separate payload; it is not built into `katzemenu.elf`.
 
 ### Ideas / roadmap
-Easy first, bigger later. Nothing below is built yet.
-1. **Settings saved on the PS5** (`/data/katze/settings.txt`): toggles such as the Lens & screen options and No clothing come back after a game restart.
-2. **Favourites** (vehicles, outfits, places) in the same file, with a Favourites page.
-3. **Version in the menu and in the log**, so a log always says which build ran.
-4. **GitHub Actions build**: every push builds `katzemenu.elf` as a download.
-5. **Outfit names and IDs**: read the game's item catalogue (pointer at 0xE0F0030, found through GET_SHOP_OFFER_DATA) and show or copy outfits, including police outfits.
-6. **Tracker remover** for stolen vehicles (needs a memory comparison on a tracked car first).
-7. **Pay'n'Spray and personal vehicle for every car** (needs the game's rules for which vehicles are accepted).
-8. **Permanent body shape** for Jason/Lucia after reloading a save (body shape presets are known, the save side is not).
+Done (not tested yet): settings saved on the PS5, favourites, version in menu and log, GitHub Actions build, and the
+research dumps. Still open, and each needs a dump from the game first:
+1. **Outfit names and IDs**, including police outfits: work out the item layout from `catalog.bin`, then show and apply them.
+2. **Tracker remover**: dump the same stolen car with a tracker (`vehicle_1.bin`) and after the tracker is gone
+   (`vehicle_2.bin`); the bytes that differ show where the tracker is kept.
+3. **Pay'n'Spray and personal vehicle for every car**: dump a car Pay'n'Spray accepts and one it refuses, then compare.
+4. **Permanent body shape** for Jason/Lucia after reloading a save (body shape presets are known, the save side is not).
+
+### Notes for building
+- `LeonidaMenu/src/tables/menu_pages.c` is edited by hand for the Katze rows. `tools/gen_tables.py` would regenerate it
+  from the original binary and drop them, so do not run it without merging the Katze rows back in.
 
 ### Not included in this repository
 - `raw/` (the original closed LeonidaLoader/LeonidaMenu binaries and their disassembly) and every built `.elf`.

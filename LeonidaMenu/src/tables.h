@@ -100,13 +100,14 @@ extern const ItemNamedHash kVehGroup[7];
 extern const char *const kItemShades[4];
 extern const char *const esp_skel_of_kSkip[11];
 extern const EffectList kFxLists[3];
-extern const MenuPage kPages[49];
-extern const MenuItem kMain[9];
+extern const MenuPage kPages[51]; /* KATZE_PAGES */
+extern const MenuItem kMain[11];
 extern const MenuItem kDebug[10];
-extern const MenuItem kCredits[10];
+extern const MenuItem kCredits[11];
 extern const MenuItem kWanted[3];
 extern const MenuItem kSelf[7];
 extern const MenuItem kClock[7];
+extern const MenuItem kKatze[14];
 extern const MenuItem kPreview[14];
 extern const MenuItem kNested[2];
 extern const MenuItem kTextures[3];

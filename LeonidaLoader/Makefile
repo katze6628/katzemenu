@@ -13,7 +13,8 @@ MENU_ELF ?= ../LeonidaMenu/LeonidaMenu.elf
 # unlocks the pages it names.  Out-of-tree builds pass LEONIDA_SRC=<checkout>/LeonidaMenu/src.
 LEONIDA_SRC ?= ../LeonidaMenu/src
 
-CFLAGS := $(EXTRA_CFLAGS) -std=gnu17 -O2 -Wall -Ibuild -I"$(LEONIDA_SRC)"
+KATZE_VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
+CFLAGS := -DKATZE_VERSION='"$(KATZE_VERSION)"' $(EXTRA_CFLAGS) -std=gnu17 -O2 -Wall -Ibuild -I"$(LEONIDA_SRC)"
 
 all: katzemenu.elf
 

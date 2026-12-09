@@ -3,6 +3,7 @@
 #include "scan.h"
 #include "tables.h"
 #include "offsets.h"
+#include "katze.h"
 
 // 0x1a1a0
 char* iapp(char* out, int value)
@@ -388,9 +389,58 @@ const char* gta6_hud_sound_name(int hash)
 }
 
 // 0x1a490
+/* Katze: vehicle row label (shared by the Spawn list and Favourites). */
+static void katze_veh_label(char* label, int n)
+{
+	const VehicleRow* row = &kVeh[n];
+	const char* name = row->text_offset ? kVehText + row->text_offset : lbl_text(row->hash);
+	if (name)
+		append(label, name);
+	else
+		hexapp(append(label, "Vehicle "), row->hash);
+}
+
+/* Katze: " *" after a row that is a favourite. */
+static void katze_star(char* label, int kind, int index)
+{
+	if (katze_fav_find(kind, index) < 0) return;
+	while (*label) ++label;
+	append(label, " *");
+}
+
+/* Katze: one row of the Favourites page. */
+static int katze_fav_item(int index, MenuItem* item, char* label)
+{
+	*item = (MenuItem){.arg = index, .label = label};
+	int n = g_kzFavN;
+	if (!n) {
+		item->type = 5;
+		append(label, "None yet - press Square on a car or place");
+		return 1;
+	}
+	if (index >= n) return 0;
+	KatzeFav fav = g_kzFav[index];
+	item->arg = fav.index;
+	if (fav.kind == KZ_FAV_VEHICLE && fav.index < 327) {
+		item->action = 25;
+		katze_veh_label(append(label, "Car: "), fav.index);
+	} else if (fav.kind == KZ_FAV_PLACE && fav.index < 1550) {
+		item->action = 13;
+		place_text(append(label, "Place: "), &kPlaces[fav.index]);
+	} else if (fav.kind == KZ_FAV_SECRET && fav.index < 566) {
+		item->action = 14;
+		place_text(append(label, "Secret: "), &kSecrets[fav.index]);
+	} else {
+		item->type = 5;
+		append(label, "(unknown favourite)");
+	}
+	return 1;
+}
+
 int get_item(int page, int index, MenuItem* item, char* label)
 {
 	if (index < 0 || index >= page_items(page)) return 0;
+	if (page == KATZE_PAGE_FAV) return katze_fav_item(index, item, label);
 	if (!(UINT64_C(0x1bc88fd7f78c) & (UINT64_C(1) << (page & 63)))) {
 		*item = kPages[page].items[index];
 		return 1;
@@ -486,6 +536,7 @@ int get_item(int page, int index, MenuItem* item, char* label)
 		item->action = page == 13 ? 13 : 14;
 		item->arg = cat->first + index;
 		place_text(label, &rows[item->arg]);
+		katze_star(label, page == 13 ? KZ_FAV_PLACE : KZ_FAV_SECRET, item->arg);
 		break;
 	}
 	case 16:
@@ -585,14 +636,10 @@ int get_item(int page, int index, MenuItem* item, char* label)
 	}
 	case 39: {
 		int n = kVehClass[g_vehClass].first + index;
-		const VehicleRow* row = &kVeh[n];
 		item->action = 25;
 		item->arg = n;
-		const char* name = row->text_offset ? kVehText + row->text_offset : lbl_text(row->hash);
-		if (name)
-			append(label, name);
-		else
-			hexapp(append(label, "Vehicle "), row->hash);
+		katze_veh_label(label, n);
+		katze_star(label, KZ_FAV_VEHICLE, n);
 		break;
 	}
 	case 40: {

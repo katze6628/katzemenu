@@ -27,6 +27,9 @@
 #include <unistd.h>
 
 #include "menu_syms.h" /* MENU_SYM_* offsets of the embedded menu image (generated from its symtab) */
+#ifndef KATZE_VERSION
+#define KATZE_VERSION "dev" /* the Makefile passes the git commit */
+#endif
 #include "visual_sites.h" /* LeonidaMenu/src: eboot pages the menu writes for its post-effect toggles */
 
 #define LOG_PATH "/data/leonida_loader.log"
@@ -295,7 +298,14 @@ struct control_init {
 	uint64_t hud;           /* +0x100 find_hud() */
 	uint32_t pad_status;    /* +0x108 written by the menu at run time */
 	uint32_t visual_magic;  /* +0x10c LEONIDA_VISUAL_MAGIC once the visual_sites pages are writable */
-	uint8_t pad110[0x110];
+	uint32_t io_magic;      /* +0x110 KATZE_IO_MAGIC when the file functions below are resolved */
+	uint32_t io_pad;
+	uint64_t fn_open;       /* +0x118 sceKernelOpen */
+	uint64_t fn_read;       /* +0x120 sceKernelRead */
+	uint64_t fn_write;      /* +0x128 sceKernelWrite */
+	uint64_t fn_close;      /* +0x130 sceKernelClose */
+	uint64_t fn_mkdir;      /* +0x138 sceKernelMkdir */
+	uint8_t pad140[0xe0];
 };
 _Static_assert(sizeof(struct control_init) == 0x220, "control block");
 
@@ -324,7 +334,7 @@ int main(void)
 		LOG("ps5debug not reachable on 744 - load ps5debug first");
 		return 2;
 	}
-	snprintf(msg, sizeof(msg), "pid %d, ps5debug ok", PID);
+	snprintf(msg, sizeof(msg), "Katze Menu %s: pid %d, ps5debug ok", KATZE_VERSION, PID);
 	LOG(msg);
 
 	if (rd64(CTRL_ADDR) == CTRL_MAGIC) {
@@ -335,6 +345,12 @@ int main(void)
 	intptr_t fn_usleep = resolve("1jfXLRVzisc");          /* sceKernelUsleep */
 	intptr_t fn_gettimeofday = resolve("ejekcaNQNq0");    /* sceKernelGettimeofday */
 	intptr_t fn_utc_to_local = resolve("-o5uEDpN+oY");    /* sceKernelConvertUtcToLocaltime */
+	/* Katze: file functions for settings, favourites and dumps (/data/katze). */
+	intptr_t fn_open = resolve("1G3lF1Gg1k8");            /* sceKernelOpen */
+	intptr_t fn_read = resolve("Cg4srZ6TKbU");            /* sceKernelRead */
+	intptr_t fn_write = resolve("4wSze92BhLI");           /* sceKernelWrite */
+	intptr_t fn_close = resolve("UK2Tl2DWUns");           /* sceKernelClose */
+	intptr_t fn_mkdir = resolve("1-LFLmRFxxM");           /* sceKernelMkdir */
 
 	/* Image size = highest PT_LOAD end, rounded up to 16 KiB. */
 	const Elf64_Ehdr *eh = (const Elf64_Ehdr *)menu_elf_start;
@@ -412,6 +428,13 @@ int main(void)
 	cb.orig_acquire = GAME_ONACQUIRE_ORIG;
 	cb.hud = hud;
 	cb.visual_magic = visual_pages && !visual_failed ? LEONIDA_VISUAL_MAGIC : 0;
+	cb.fn_open = fn_open;
+	cb.fn_read = fn_read;
+	cb.fn_write = fn_write;
+	cb.fn_close = fn_close;
+	cb.fn_mkdir = fn_mkdir;
+	cb.io_magic = fn_open && fn_read && fn_write && fn_close && fn_mkdir ? 0x4f495a4bu : 0; /* "KZIO" */
+	LOG(cb.io_magic ? "katze io: ok" : "katze io: missing - settings/favourites off");
 	dbg_write(PID, CTRL_ADDR, &cb, sizeof(cb));
 
 	/* Menu globals the menu cannot resolve itself. */

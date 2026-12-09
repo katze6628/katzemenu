@@ -203,6 +203,7 @@ void esp_line(float x0, float y0, float x1, float y1, int color, unsigned alpha)
 #include "hook_wanted.inc"
 #include "hook_tools.inc"
 #include "hook_esp.inc"
+#include "hook_katze.inc"
 
 // 0x1d0
 void script_hook(void)
@@ -241,6 +242,7 @@ void script_hook(void)
 	esp_tick();
 	noclothing_tick();
 	visual_tick();
+	katze_tick();
 
 	if (g_args->probe_trigger == 1) run_probe(g_args);
 	if (g_reqUi) {

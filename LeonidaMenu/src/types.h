@@ -33,8 +33,17 @@ typedef struct ControlBlock {
 	uintptr_t hud;
 	uint32_t pad_status;
 	uint32_t visual_magic; /* LEONIDA_VISUAL_MAGIC once the patch pages were unlocked (visual.c) */
-	uint8_t reserved_110[0x220 - 0x110];
+	/* Katze: libkernel file functions resolved by the loader (0 when unresolved; check io_magic first). */
+	uint32_t io_magic; /* KATZE_IO_MAGIC */
+	uint32_t io_pad;
+	uintptr_t fn_open;  /* +0x118 int sceKernelOpen(const char*, int flags, int mode) */
+	uintptr_t fn_read;  /* +0x120 ssize_t sceKernelRead(int, void*, size_t) */
+	uintptr_t fn_write; /* +0x128 ssize_t sceKernelWrite(int, const void*, size_t) */
+	uintptr_t fn_close; /* +0x130 int sceKernelClose(int) */
+	uintptr_t fn_mkdir; /* +0x138 int sceKernelMkdir(const char*, int mode) */
+	uint8_t reserved_140[0x220 - 0x140];
 } ControlBlock;
+#define KATZE_IO_MAGIC UINT32_C(0x4f495a4b) /* "KZIO" */
 _Static_assert(sizeof(ControlBlock) == 0x220, "control block size");
 _Static_assert(offsetof(ControlBlock, probe_args) == 0x50, "probe arguments");
 _Static_assert(offsetof(ControlBlock, probe_result) == 0xd0, "probe result");
@@ -42,6 +51,7 @@ _Static_assert(offsetof(ControlBlock, probe_trigger) == 0xf8, "probe trigger");
 _Static_assert(offsetof(ControlBlock, hud) == 0x100, "HUD pointer");
 _Static_assert(offsetof(ControlBlock, pad_status) == 0x108, "pad status");
 _Static_assert(offsetof(ControlBlock, visual_magic) == 0x10c, "visual patch flag");
+_Static_assert(offsetof(ControlBlock, io_magic) == 0x110 && offsetof(ControlBlock, fn_mkdir) == 0x138, "katze io");
 
 typedef struct MenuItem {
 	uint8_t type, page, action, flags;

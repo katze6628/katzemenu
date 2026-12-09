@@ -6,6 +6,7 @@
 #include "runtime.h"
 #include "tables.h"
 #include "offsets.h"
+#include "katze.h"
 
 #define TICK_SET ((UiMemberFn)(uintptr_t)GAME_UI_SET_MEMBER)
 #define TICK_GET ((UiMemberFn)(uintptr_t)GAME_UI_GET_MEMBER)
@@ -265,6 +266,8 @@ static const char* tick_title(int page)
 	case 46: return "Wanted";
 	case 47: return "Player options";
 	case 48: return "Clock options";
+	case KATZE_PAGE: return "Katze";
+	case KATZE_PAGE_FAV: return "Favourites";
 	default: return "Main Menu";
 	}
 }

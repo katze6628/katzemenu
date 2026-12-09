@@ -6,6 +6,7 @@
 #include "scan.h"
 #include "tables.h"
 #include "offsets.h"
+#include "katze.h"
 
 // 0x19be0
 double num_of(uintptr_t object, const void* movie, uintptr_t name)
@@ -44,6 +45,7 @@ int32_t page_items(int32_t page)
 	case 35: return (int32_t)kFxLists[g_fxList].count;
 	/* Katze: Spawn toont alleen klassen 0..21; 22 = Trailers en 23 = Trains zijn verborgen. */
 	case 38: return KATZE_SPAWN_CLASSES;
+	case KATZE_PAGE_FAV: n = g_kzFavN; return n + (n == 0);
 	case 39: return kVehClass[g_vehClass].count;
 	case 41: return g_vcN ? g_vcN : 1;
 	case 44: return 5;
@@ -169,6 +171,7 @@ void run_action(const MenuItem* item)
 	case 44:
 	case 45:
 	case 46: g_vsStep = item->action - 42; return;
+	case KATZE_ACTION: g_kzReq = item->arg; return;
 	case 32:
 	case 33:
 	case 34:
@@ -386,6 +389,7 @@ static void pad_page_jump(int direction)
 #define PAD_HOLD_OPEN_MASK 0x100000u
 #define PAD_HOLD_OPEN_FRAMES 60
 static int s_holdFrames;
+static bool s_sqDown, s_sqClean; /* Katze: Square press tracking for favourites */
 
 // 0x10170
 int pad_hook(int handle, uint32_t* pad)
@@ -452,6 +456,19 @@ int pad_hook(int handle, uint32_t* pad)
 		g_prevCombo = combo;
 		g_prevBack = back;
 		g_prevOk = ok;
+		/* Katze: Square (without L3, so not the open/close combo) on a car, place or secret row adds or removes
+		   a favourite. It acts on release, and only when the menu was open at the press and L3 was never held. */
+		bool fav_release = false;
+		if (buttons & 0x8000u) {
+			if (!s_sqDown) {
+				s_sqDown = true;
+				s_sqClean = g_open && !(buttons & 0x2u);
+			}
+			if (buttons & 0x2u) s_sqClean = false;
+		} else if (s_sqDown) {
+			s_sqDown = false;
+			fav_release = s_sqClean && g_open;
+		}
 		if (g_open) {
 			pad_preview_refresh();
 			if (g_lblNew) {
@@ -478,6 +495,18 @@ int pad_hook(int handle, uint32_t* pad)
 					run_action(&item);
 				else if (item.type == 4 || item.type == 2)
 					change(&item, 1);
+			} else if (fav_release && valid && item.type == 0) {
+				int kind = katze_fav_kind_of(item.action, item.arg);
+				if (kind) {
+					int result = katze_fav_toggle(kind, item.arg);
+					g_kzMsg = result;
+					if (result == 2 && g_page == KATZE_PAGE_FAV) {
+						int count = page_items(g_page);
+						go(g_page, g_sel < count ? g_sel : count - 1);
+					}
+					++g_rev;
+					sound_hash(result == 3 ? 0x2505a370 : 0x45021b6f);
+				}
 			}
 			int nav = (int)((buttons >> 4) & 1) | (int)((buttons >> 5) & 2);
 			bool repeated;
