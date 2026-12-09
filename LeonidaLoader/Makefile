@@ -15,7 +15,7 @@ LEONIDA_SRC ?= ../LeonidaMenu/src
 
 CFLAGS := $(EXTRA_CFLAGS) -std=gnu17 -O2 -Wall -Ibuild -I"$(LEONIDA_SRC)"
 
-all: LeonidaLoader.elf
+all: katzemenu.elf
 
 # MENU_SYM_<name> offsets of the menu symbols the loader patches/hooks.  The original loader has
 # them as constants (0xcc130, 0x10170, ...); they are the menu ELF's symbol values.  Generated here
@@ -31,10 +31,10 @@ build/menu_syms.h: $(MENU_ELF)
 	       echo "#define MENU_SYM_$$s 0x$${v}ul"; \
 	   done; } > $@
 
-LeonidaLoader.elf: source/main.c source/menu_blob.S build/menu_syms.h $(MENU_ELF)
+katzemenu.elf: source/main.c source/menu_blob.S build/menu_syms.h $(MENU_ELF)
 	$(CC) $(CFLAGS) -DMENU_ELF='"$(abspath $(MENU_ELF))"' -o $@ source/main.c source/menu_blob.S -lkernel_sys
 
 clean:
-	rm -rf build LeonidaLoader.elf
+	rm -rf build katzemenu.elf LeonidaLoader.elf
 
 .PHONY: all clean

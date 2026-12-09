@@ -50,7 +50,7 @@ The menu (open/close with **L3 + Square**) has these pages: Debug, Teleport, Pla
 
 - PS5 with a homebrew ELF loader, and **ps5debug(-NG) running on port 744**: the loader uses it to write into the game. It does not use ptrace.
 - GTA VI **PPSA38500 01.002.001**. Every game address is for this version only; other versions will crash.
-- Send `LeonidaLoader/LeonidaLoader.elf` after the game has loaded into the world. The loader refuses a second install ("menu already loaded"), so restart the game before reloading it.
+- Send `LeonidaLoader/katzemenu.elf` after the game has loaded into the world. The loader refuses a second install ("menu already loaded"), so restart the game before reloading it.
 
 ## Layout
 
