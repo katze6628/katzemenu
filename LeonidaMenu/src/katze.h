@@ -1,4 +1,4 @@
-/* Katze Menu additions: settings, favourites, research dumps (files in /data/katze).
+/* Katze Menu additions: settings, favourites, research dumps (files in /data/katze, or a folder the game can write).
  * The pad thread only changes memory (favourite list, request flags); every file operation runs on the script
  * thread in hook_katze.inc (katze_tick). */
 #pragma once
@@ -38,7 +38,8 @@ extern int32_t g_kzAutosave;
 extern KatzeFav g_kzFav[KZ_FAV_MAX];
 extern volatile int32_t g_kzFavN;
 extern volatile int32_t g_kzFavDirty; /* favourites changed: the script thread saves them */
-extern volatile int32_t g_kzMsg;      /* 1 added, 2 removed, 3 list full: the script thread shows it */
+extern volatile int32_t g_kzMsg;
+extern char g_kzDirText[48];        /* folder the files are in (Katze page) */      /* 1 added, 2 removed, 3 list full: the script thread shows it */
 
 int katze_fav_find(int kind, int index);
 /* Adds or removes a favourite; returns 1 added, 2 removed, 3 list full. Pad thread. */

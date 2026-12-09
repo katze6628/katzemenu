@@ -1,7 +1,7 @@
 /* Katze Menu: settings, favourites and research dumps. Included by hooks.c after hook_vehicle.inc (it uses
  * veh_player/veh_current/veh_resolve and hud_if_ready). Runs on the script thread only.
  *
- * Files (all in /data/katze, created on first save):
+ * Files (in /data/katze, or else /download0/katze or /temp0/katze: the first the game process can write):
  *   settings.txt    key=value per line (KZ_SETTINGS below)
  *   favourites.txt  "v <kVeh index>", "p <kPlaces index>" or "s <kSecrets index>" per line
  *   catalog.bin     item catalogue dump (KZ_REQ_DUMP_CAT), for working out outfit names/IDs
@@ -10,7 +10,14 @@
  * here touches a file. */
 #include "katze.h"
 
-#define KZ_DIR "/data/katze"
+/* The menu runs inside the game process, which is sandboxed: /data may not be reachable from there. The first
+   folder in which a file can be created (or an existing file is found) is used from then on; g_kzDirText shows it
+   on the Katze page. */
+static const char* const KZ_DIRS[] = {"/data/katze", "/download0/katze", "/temp0/katze"};
+#define KZ_NDIRS ((int)(sizeof(KZ_DIRS) / sizeof(KZ_DIRS[0])))
+static int s_kzDir = -1;           /* index into KZ_DIRS once a folder worked */
+static int s_kzMkErr[KZ_NDIRS];    /* last sceKernelMkdir result per folder (0 = made, else error code) */
+static int s_kzOpenErr[KZ_NDIRS];  /* last sceKernelOpen error per folder */
 #define KZ_O_RDONLY 0x0
 #define KZ_O_WRONLY 0x1
 #define KZ_O_CREAT 0x200
@@ -43,9 +50,29 @@ static void kz_close(int fd)
 	((int (*)(int))g_args->fn_close)(fd);
 }
 
-static void kz_mkdir(void)
+static int kz_mkdir(const char* dir)
 {
-	((int (*)(const char*, int))g_args->fn_mkdir)(KZ_DIR, 0755); /* fails harmlessly when it exists */
+	return ((int (*)(const char*, int))g_args->fn_mkdir)(dir, 0755); /* an error when it exists is fine */
+}
+
+/* dir + "/" + name into out (64 bytes) */
+static const char* kz_join(char* out, const char* dir, const char* name)
+{
+	int n = 0;
+	while (*dir && n < 40) out[n++] = *dir++;
+	out[n++] = '/';
+	while (*name && n < 63) out[n++] = *name++;
+	out[n] = 0;
+	return out;
+}
+
+static void kz_use_dir(int i)
+{
+	s_kzDir = i;
+	int n = 0;
+	for (const char* d = KZ_DIRS[i]; *d && n < (int)sizeof(g_kzDirText) - 1; ++d) g_kzDirText[n++] = *d;
+	g_kzDirText[n] = 0;
+	++g_rev;
 }
 
 /* Writes in pieces; returns false when a write fails or comes up short. */
@@ -62,16 +89,33 @@ static bool kz_write_all(int fd, const void* buf, uint64_t len)
 	return true;
 }
 
-static int kz_create(const char* path)
+/* Creates (truncates) name in the folder in use, or in the first folder that allows it. */
+static int kz_create(const char* name)
 {
-	kz_mkdir();
-	return kz_open(path, KZ_O_WRONLY | KZ_O_CREAT | KZ_O_TRUNC, 0644);
+	char path[64];
+	for (int i = s_kzDir >= 0 ? s_kzDir : 0; i < KZ_NDIRS; ++i) {
+		s_kzMkErr[i] = kz_mkdir(KZ_DIRS[i]);
+		int fd = kz_open(kz_join(path, KZ_DIRS[i], name), KZ_O_WRONLY | KZ_O_CREAT | KZ_O_TRUNC, 0644);
+		if (fd >= 0) {
+			if (s_kzDir != i) kz_use_dir(i);
+			return fd;
+		}
+		s_kzOpenErr[i] = fd;
+		if (s_kzDir >= 0) break; /* the folder that worked before fails now: report, do not move */
+	}
+	return -1;
 }
 
-/* Reads up to max-1 bytes and terminates; returns the length, or -1 when the file cannot be opened. */
-static int kz_read_text(const char* path, char* buf, int max)
+/* Reads up to max-1 bytes of name and terminates; returns the length, or -1 when no folder has the file. */
+static int kz_read_text(const char* name, char* buf, int max)
 {
-	int fd = kz_open(path, KZ_O_RDONLY, 0);
+	char path[64];
+	int fd = -1;
+	for (int i = s_kzDir >= 0 ? s_kzDir : 0; i < KZ_NDIRS && fd < 0; ++i) {
+		fd = kz_open(kz_join(path, KZ_DIRS[i], name), KZ_O_RDONLY, 0);
+		if (fd >= 0 && s_kzDir != i) kz_use_dir(i);
+		if (s_kzDir >= 0) break;
+	}
 	if (fd < 0) return -1;
 	int len = 0;
 	while (len < max - 1) {
@@ -103,6 +147,29 @@ static char* kz_int(char* p, int64_t v)
 	} while (u && n < 20);
 	while (n) *p++ = tmp[--n];
 	return p;
+}
+
+static char* kz_hex(char* p, uint32_t v)
+{
+	for (int shift = 28; shift >= 0; shift -= 4) *p++ = "0123456789abcdef"[(v >> shift) & 15];
+	return p;
+}
+
+/* "<what>: cannot create a file. data: open 80020002 mkdir 80020002, ..." (the codes of every folder tried) */
+static void kz_fail(char* msg, const char* what)
+{
+	char* p = kz_str(msg, what);
+	p = kz_str(p, ": cannot create a file.");
+	for (int i = 0; i < KZ_NDIRS; ++i) {
+		const char* d = KZ_DIRS[i] + 1; /* "data/katze" -> "data" */
+		*p++ = ' ';
+		while (*d && *d != '/') *p++ = *d++;
+		p = kz_str(p, ": open ");
+		p = kz_hex(p, (uint32_t)s_kzOpenErr[i]);
+		p = kz_str(p, " mkdir ");
+		p = kz_hex(p, (uint32_t)s_kzMkErr[i]);
+	}
+	*p = 0;
 }
 
 static bool kz_key_eq(const char* a, int alen, const char* b)
@@ -200,7 +267,7 @@ static bool kz_settings_save(void)
 		p = kz_int(p, *KZ_SETTINGS[i].value);
 		*p++ = '\n';
 	}
-	int fd = kz_create(KZ_DIR "/settings.txt");
+	int fd = kz_create("settings.txt");
 	if (fd < 0) return false;
 	bool ok = kz_write_all(fd, buf, (uint64_t)(p - buf));
 	kz_close(fd);
@@ -212,7 +279,7 @@ static bool kz_settings_save(void)
 static int kz_settings_load(void)
 {
 	static char buf[4096];
-	if (kz_read_text(KZ_DIR "/settings.txt", buf, sizeof(buf)) < 0) {
+	if (kz_read_text("settings.txt", buf, sizeof(buf)) < 0) {
 		kz_snapshot(); /* no file yet: the defaults count as saved, autosave writes the first change */
 		return -1;
 	}
@@ -254,7 +321,7 @@ static bool kz_fav_save(void)
 		p = kz_int(p, g_kzFav[i].index);
 		*p++ = '\n';
 	}
-	int fd = kz_create(KZ_DIR "/favourites.txt");
+	int fd = kz_create("favourites.txt");
 	if (fd < 0) return false;
 	bool ok = kz_write_all(fd, buf, (uint64_t)(p - buf));
 	kz_close(fd);
@@ -264,7 +331,7 @@ static bool kz_fav_save(void)
 static void kz_fav_load(void)
 {
 	static char buf[KZ_FAV_MAX * 16 + 256];
-	if (kz_read_text(KZ_DIR "/favourites.txt", buf, sizeof(buf)) < 0) return;
+	if (kz_read_text("favourites.txt", buf, sizeof(buf)) < 0) return;
 	int n = 0;
 	for (const char* line = buf; *line && n < KZ_FAV_MAX;) {
 		const char* end = line;
@@ -309,9 +376,9 @@ static bool kz_dump_catalogue(char* msg)
 		kz_str(msg, "Catalogue: no offer sets")[0] = 0;
 		return false;
 	}
-	int fd = kz_create(KZ_DIR "/catalog.bin");
+	int fd = kz_create("catalog.bin");
 	if (fd < 0) {
-		kz_str(msg, "Catalogue: cannot create /data/katze/catalog.bin")[0] = 0;
+		kz_fail(msg, "Catalogue");
 		return false;
 	}
 	/* header: magic, game address of the catalogue, set count, bytes per item, then the catalogue head (0x80),
@@ -342,7 +409,8 @@ static bool kz_dump_catalogue(char* msg)
 	p = kz_int(p, dumped);
 	p = kz_str(p, " of ");
 	p = kz_int(p, count);
-	*kz_str(p, " sets -> /data/katze/catalog.bin") = 0;
+	p = kz_str(p, " sets -> ");
+	*kz_str(p, KZ_DIRS[s_kzDir]) = 0;
 	return ok;
 }
 
@@ -357,15 +425,16 @@ static bool kz_dump_vehicle(char* msg)
 		kz_str(msg, "Vehicle dump: get in a vehicle first")[0] = 0;
 		return false;
 	}
-	char path[64];
-	char* p = kz_str(path, KZ_DIR "/vehicle_");
+	char name[32], path[64];
+	char* p = kz_str(name, "vehicle_");
 	p = kz_int(p, ++number);
 	*kz_str(p, ".bin") = 0;
-	int fd = kz_create(path);
+	int fd = kz_create(name);
 	if (fd < 0) {
-		kz_str(msg, "Vehicle dump: cannot create the file")[0] = 0;
+		kz_fail(msg, "Vehicle dump");
 		return false;
 	}
+	kz_join(path, KZ_DIRS[s_kzDir], name);
 	struct {
 		char magic[8];
 		uint64_t object;
@@ -397,13 +466,18 @@ static void katze_tick(void)
 		was_open = g_open;
 	}
 
-	static char msg[192];
+	static char msg[256];
 	int req = g_kzReq;
 	if (req) {
 		g_kzReq = 0;
 		msg[0] = 0;
 		switch (req) {
-		case KZ_REQ_SAVE: kz_str(msg, kz_settings_save() ? "Settings saved" : "Settings: save failed")[0] = 0; break;
+		case KZ_REQ_SAVE:
+			if (kz_settings_save())
+				*kz_str(kz_str(msg, "Settings saved in "), KZ_DIRS[s_kzDir]) = 0;
+			else
+				kz_fail(msg, "Settings");
+			break;
 		case KZ_REQ_LOAD: {
 			int n = kz_settings_load();
 			char* p = n < 0 ? kz_str(msg, "Settings: no saved settings yet") : kz_str(msg, "Settings loaded: ");
@@ -414,7 +488,10 @@ static void katze_tick(void)
 		case KZ_REQ_FAV_CLEAR:
 			g_kzFavN = 0;
 			++g_rev;
-			kz_str(msg, kz_fav_save() ? "Favourites cleared" : "Favourites: save failed")[0] = 0;
+			if (kz_fav_save())
+				kz_str(msg, "Favourites cleared")[0] = 0;
+			else
+				kz_fail(msg, "Favourites");
 			g_kzFavDirty = 0;
 			break;
 		case KZ_REQ_DUMP_CAT: kz_dump_catalogue(msg); break;
@@ -429,10 +506,11 @@ static void katze_tick(void)
 		bool ok = kz_fav_save();
 		int m = g_kzMsg;
 		g_kzMsg = 0;
-		kz_say(!ok ? "Favourites: save failed"
-		       : m == 1 ? "Added to favourites"
-		       : m == 2 ? "Removed from favourites"
-		                : "Favourites saved");
+		if (!ok) {
+			kz_fail(msg, "Favourites");
+			kz_say(msg);
+		} else
+			kz_say(m == 1 ? "Added to favourites" : m == 2 ? "Removed from favourites" : "Favourites saved");
 	} else if (g_kzMsg == 3) {
 		g_kzMsg = 0;
 		kz_say("Favourites are full (64)");

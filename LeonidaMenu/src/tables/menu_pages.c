@@ -375,12 +375,12 @@ const MenuItem kKatze[14] __attribute__((section(".table.kKatze"), used)) = {
     {1, 50, 0, 0, 0, "Open favourites", 0, 0, 0, 0, 0, 0, 0},
     {5, 0, 0, 0, 0, "Add or remove", 0, 0, 0, 0, 0, 0, "Square on a car or place"},
     {0, 0, 47, 0, 3, "Clear all favourites", 0, 0, 0, 0, 0, 0, 0},
-    {6, 0, 0, 0, 0, "Research (files in /data/katze)", 0, 0, 0, 0, 0, 0, 0},
+    {6, 0, 0, 0, 0, "Research (dumps)", 0, 0, 0, 0, 0, 0, 0},
     {0, 0, 47, 0, 4, "Dump item catalogue", 0, 0, 0, 0, 0, 0, 0},
     {0, 0, 47, 0, 5, "Dump current vehicle", 0, 0, 0, 0, 0, 0, 0},
     {6, 0, 0, 0, 0, "About", 0, 0, 0, 0, 0, 0, 0},
     {5, 0, 0, 0, 0, "Version", 0, 0, 0, 0, 0, 0, KATZE_VERSION},
-    {5, 0, 0, 0, 0, "Files", 0, 0, 0, 0, 0, 0, "/data/katze"},
+    {5, 0, 0, 0, 0, "Files", 0, 0, 0, 0, 0, 0, g_kzDirText},
 };
 
 const MenuPage kPages[KATZE_PAGES] __attribute__((section(".table.kPages"), used)) = {
