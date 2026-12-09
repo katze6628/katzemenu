@@ -21,6 +21,12 @@ enum {
 	KZ_REQ_FAV_CLEAR = 3,
 	KZ_REQ_DUMP_CAT = 4, /* item catalogue -> /data/katze/catalog.bin */
 	KZ_REQ_DUMP_VEH = 5, /* current vehicle object -> /data/katze/vehicle_N.bin */
+	/* Experimental tracker remover: candidates from comparing dumps of a tracked car with three untracked ones
+	   (hook_katze.inc, kz_tracker). Each test changes one field of the vehicle you sit in; undo restores them. */
+	KZ_REQ_TRK_A = 6,    /* +0x3EC: set bit 0x200 (set on every untracked car, clear on the tracked one) */
+	KZ_REQ_TRK_B = 7,    /* +0x1348: clear bit 31 */
+	KZ_REQ_TRK_C = 8,    /* +0x318: clear 0x8000 (flag next to the +0x310 pointer; the pointer is left alone) */
+	KZ_REQ_TRK_UNDO = 9,
 };
 
 /* Favourite kinds: the index is into kVeh, kPlaces or kSecrets. */
@@ -39,7 +45,8 @@ extern KatzeFav g_kzFav[KZ_FAV_MAX];
 extern volatile int32_t g_kzFavN;
 extern volatile int32_t g_kzFavDirty; /* favourites changed: the script thread saves them */
 extern volatile int32_t g_kzMsg;
-extern char g_kzDirText[48];        /* folder the files are in (Katze page) */      /* 1 added, 2 removed, 3 list full: the script thread shows it */
+extern char g_kzDirText[48];        /* folder the files are in (Katze page) */
+extern char g_kzVehText[96];        /* live tracker fields of the current vehicle (Katze page) */      /* 1 added, 2 removed, 3 list full: the script thread shows it */
 
 int katze_fav_find(int kind, int index);
 /* Adds or removes a favourite; returns 1 added, 2 removed, 3 list full. Pad thread. */

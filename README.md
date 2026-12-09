@@ -20,6 +20,14 @@ Credits are kept in the in-game Credits page and below. Fork and additions: katz
   - **Version** on the Katze page and in `/data/leonida_loader.log` (`Katze Menu <commit>: ...`).
   - **Research dumps**: *Dump item catalogue* writes `catalog.bin` (the shop/item catalogue, for outfit names and IDs);
     *Dump current vehicle* writes `vehicle_N.bin` (the vehicle object you sit in, for the tracker and Pay'n'Spray research).
+  - **Tracker remover (experimental)** on the Katze page: the *Vehicle* line shows the candidate fields of the car you
+    sit in, live. Tests A, B and C each change one field (`+0x3EC` set bit 0x200, `+0x1348` clear bit 31, `+0x318` clear
+    0x8000); *Undo tracker tests* puts the original values back. The fields come from comparing dumps of one tracked car
+    with three untracked cars (different models), so they are candidates, not proof. The pointer at `+0x310` is never
+    touched (clearing it could crash the game).
+  - Files go to the first folder the sandboxed game can write: `/data/katze`, else `/download0/katze`
+    (on 01.002.001 that is `/mnt/sandbox/PPSA38500_000/download0/katze` while the game runs; some file managers refuse
+    `/mnt/sandbox`, a plain FTP server payload does not).
   - The loader resolves the libkernel file functions (sceKernelOpen/Read/Write/Close/Mkdir) for the menu; the log says
     `katze io: ok`. Without them the menu works as before and saves nothing.
 - **GitHub Actions** builds `katzemenu.elf` on every push (Actions tab → latest run → artifact). A build there is not a PS5 test.

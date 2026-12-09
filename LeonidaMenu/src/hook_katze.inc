@@ -447,10 +447,127 @@ static bool kz_dump_vehicle(char* msg)
 	return ok;
 }
 
+/* ---- experimental tracker remover ---- */
+/* Fields that differ between a tracked car (3 dumps) and 3 untracked cars, the same in each group. Not proven yet:
+   the cars were different models, so each test changes one field and can be undone. */
+#define KZ_TRK_FLAGS 0x3ecu  /* u32: bit 0x200 set on untracked cars */
+#define KZ_TRK_PTR 0x310u    /* u64 pointer (0 on untracked cars) */
+#define KZ_TRK_PFLAG 0x318u  /* u32: 0x8000 with the pointer */
+#define KZ_TRK_HIGH 0x1348u  /* u32: bit 31 set on the tracked car */
+
+static struct {
+	intptr_t obj; /* vehicle the backup belongs to */
+	uint32_t flags, pflag, high;
+} s_kzTrk;
+
+static intptr_t kz_current_vehicle(void)
+{
+	Entity ped = veh_player();
+	Entity car = veh_current(ped);
+	return veh_resolve(&car);
+}
+
+/* "+310 114b876b00  +318 8000  +3EC 60  +1348 80000000" */
+static void kz_trk_text(char* out, intptr_t obj)
+{
+	if (!obj) {
+		kz_str(out, "not in a vehicle")[0] = 0;
+		return;
+	}
+	char* p = kz_str(out, "+310 ");
+	uint64_t ptr = *(volatile uint64_t*)(obj + KZ_TRK_PTR);
+	p = kz_hex(p, (uint32_t)(ptr >> 32));
+	p = kz_hex(p, (uint32_t)ptr);
+	p = kz_str(p, "  +318 ");
+	p = kz_hex(p, *(volatile uint32_t*)(obj + KZ_TRK_PFLAG));
+	p = kz_str(p, "  +3EC ");
+	p = kz_hex(p, *(volatile uint32_t*)(obj + KZ_TRK_FLAGS));
+	p = kz_str(p, "  +1348 ");
+	p = kz_hex(p, *(volatile uint32_t*)(obj + KZ_TRK_HIGH));
+	*p = 0;
+}
+
+static void kz_tracker(int req, char* msg)
+{
+	intptr_t obj = kz_current_vehicle();
+	if (!obj) {
+		kz_str(msg, "Tracker test: get in the vehicle first")[0] = 0;
+		return;
+	}
+	volatile uint32_t* flags = (volatile uint32_t*)(obj + KZ_TRK_FLAGS);
+	volatile uint32_t* pflag = (volatile uint32_t*)(obj + KZ_TRK_PFLAG);
+	volatile uint32_t* high = (volatile uint32_t*)(obj + KZ_TRK_HIGH);
+	if (req == KZ_REQ_TRK_UNDO) {
+		if (s_kzTrk.obj != obj) {
+			kz_str(msg, "Tracker undo: nothing changed on this vehicle")[0] = 0;
+			return;
+		}
+		*flags = s_kzTrk.flags;
+		*pflag = s_kzTrk.pflag;
+		*high = s_kzTrk.high;
+		s_kzTrk.obj = 0;
+		kz_str(msg, "Tracker undo: original values back")[0] = 0;
+		return;
+	}
+	if (s_kzTrk.obj != obj) { /* first change on this vehicle: remember the originals */
+		s_kzTrk.obj = obj;
+		s_kzTrk.flags = *flags;
+		s_kzTrk.pflag = *pflag;
+		s_kzTrk.high = *high;
+	}
+	char* p;
+	uint32_t before;
+	switch (req) {
+	case KZ_REQ_TRK_A:
+		before = *flags;
+		*flags = before | 0x200u;
+		p = kz_str(msg, "Tracker test A: +3EC ");
+		break;
+	case KZ_REQ_TRK_B:
+		before = *high;
+		*high = before & 0x7fffffffu;
+		p = kz_str(msg, "Tracker test B: +1348 ");
+		break;
+	default:
+		before = *pflag;
+		*pflag = before & ~0x8000u;
+		p = kz_str(msg, "Tracker test C: +318 ");
+		break;
+	}
+	p = kz_hex(p, before);
+	p = kz_str(p, " -> ");
+	p = kz_hex(p, req == KZ_REQ_TRK_A ? *flags : req == KZ_REQ_TRK_B ? *high : *pflag);
+	*kz_str(p, ". Do the police still find the car?") = 0;
+}
+
 /* ---- tick ---- */
 static void katze_tick(void)
 {
 	static bool loaded, was_open, warned;
+	static char msg[256];
+
+	/* Tracker tests and the live vehicle line need no files. */
+	int treq = g_kzReq;
+	if (treq >= KZ_REQ_TRK_A && treq <= KZ_REQ_TRK_UNDO) {
+		g_kzReq = 0;
+		kz_tracker(treq, msg);
+		kz_say(msg);
+	}
+	if (g_open && g_page == KATZE_PAGE && !((uint32_t)g_frame % 15)) {
+		char line[96];
+		kz_trk_text(line, kz_current_vehicle());
+		bool same = true;
+		for (int i = 0; i < (int)sizeof(line); ++i) {
+			if (line[i] != g_kzVehText[i]) same = false;
+			if (!line[i] || !same) break;
+		}
+		if (!same) {
+			for (int i = 0; i < (int)sizeof(line); ++i)
+				if (!(g_kzVehText[i] = line[i])) break;
+			++g_rev;
+		}
+	}
+
 	if (!kz_io()) {
 		if (g_kzReq && !warned) {
 			warned = true;
@@ -466,7 +583,6 @@ static void katze_tick(void)
 		was_open = g_open;
 	}
 
-	static char msg[256];
 	int req = g_kzReq;
 	if (req) {
 		g_kzReq = 0;

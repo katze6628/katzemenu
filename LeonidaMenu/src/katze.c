@@ -7,6 +7,7 @@ volatile int32_t g_kzFavN;
 volatile int32_t g_kzFavDirty;
 volatile int32_t g_kzMsg;
 char g_kzDirText[48] = "not found yet";
+char g_kzVehText[96] = "open this page in a vehicle";
 
 int katze_fav_find(int kind, int index)
 {

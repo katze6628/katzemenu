@@ -366,7 +366,7 @@ const MenuItem kClock[7] __attribute__((section(".table.kClock"), used)) = {
 };
 
 /* Katze settings page (KATZE_PAGE); actions 47 set g_kzReq (katze.h) */
-const MenuItem kKatze[14] __attribute__((section(".table.kKatze"), used)) = {
+const MenuItem kKatze[20] __attribute__((section(".table.kKatze"), used)) = {
     {6, 0, 0, 0, 0, "Settings", 0, 0, 0, 0, 0, 0, 0},
     {0, 0, 47, 0, 1, "Save settings now", 0, 0, 0, 0, 0, 0, 0},
     {0, 0, 47, 0, 2, "Load saved settings", 0, 0, 0, 0, 0, 0, 0},
@@ -378,6 +378,12 @@ const MenuItem kKatze[14] __attribute__((section(".table.kKatze"), used)) = {
     {6, 0, 0, 0, 0, "Research (dumps)", 0, 0, 0, 0, 0, 0, 0},
     {0, 0, 47, 0, 4, "Dump item catalogue", 0, 0, 0, 0, 0, 0, 0},
     {0, 0, 47, 0, 5, "Dump current vehicle", 0, 0, 0, 0, 0, 0, 0},
+    {6, 0, 0, 0, 0, "Tracker remover (experimental)", 0, 0, 0, 0, 0, 0, 0},
+    {5, 0, 0, 0, 0, "Vehicle", 0, 0, 0, 0, 0, 0, g_kzVehText},
+    {0, 0, 47, 0, 6, "Test A: +3EC set bit 0x200", 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 47, 0, 7, "Test B: +1348 clear flag", 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 47, 0, 8, "Test C: +318 clear flag", 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 47, 0, 9, "Undo tracker tests", 0, 0, 0, 0, 0, 0, 0},
     {6, 0, 0, 0, 0, "About", 0, 0, 0, 0, 0, 0, 0},
     {5, 0, 0, 0, 0, "Version", 0, 0, 0, 0, 0, 0, KATZE_VERSION},
     {5, 0, 0, 0, 0, "Files", 0, 0, 0, 0, 0, 0, g_kzDirText},
@@ -433,6 +439,6 @@ const MenuPage kPages[KATZE_PAGES] __attribute__((section(".table.kPages"), used
     { kWanted, 3u },
     { kSelf, 7u },
     { kClock, 7u },
-    { kKatze, 14u },
+    { kKatze, 20u },
     { 0, 0u },
 };

@@ -107,7 +107,7 @@ extern const MenuItem kCredits[11];
 extern const MenuItem kWanted[3];
 extern const MenuItem kSelf[7];
 extern const MenuItem kClock[7];
-extern const MenuItem kKatze[14];
+extern const MenuItem kKatze[20];
 extern const MenuItem kPreview[14];
 extern const MenuItem kNested[2];
 extern const MenuItem kTextures[3];
